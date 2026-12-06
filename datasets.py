@@ -1,25 +1,23 @@
 import numpy as np
+import torch
 from sklearn.datasets import load_diabetes
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
+from torch import Tensor
 
-def load_diabetes_dataset():
-    data = load_diabetes()
-    X, y = data.data, data.target
-    scaler_X = StandardScaler().fit(X)
-    scaler_y = StandardScaler().fit(y.reshape(-1, 1))
-    X = scaler_X.transform(X)
-    y = scaler_y.transform(y.reshape(-1, 1))
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=2021)
-    return X_train, X_test, y_train, y_test
 
-class BasicDataset(torch.utils.data.Dataset):
-    def __init__(self, X, y):
-        self.X = X
-        self.y = y
+def standardize(train: np.ndarray, test: np.ndarray) -> tuple[Tensor, Tensor]:
+    scaler = StandardScaler().fit(train)
+    return (
+        torch.tensor(scaler.transform(train), dtype=torch.float32),
+        torch.tensor(scaler.transform(test), dtype=torch.float32),
+    )
 
-    def __getitem__(self, idx):
-        return dict(X=self.X[idx], y=self.y[idx])
 
-    def __len__(self):
-        return len(self.X)
+def load_diabetes_dataset(seed: int = 2021) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+    # sklearn の既定値では全件を使って説明変数がスケーリングされる。
+    x, y = load_diabetes(return_X_y=True, scaled=False)
+    x_train, x_test, y_train, y_test = train_test_split(
+        x, y.reshape(-1, 1), test_size=0.3, random_state=seed
+    )
+    return (*standardize(x_train, x_test), *standardize(y_train, y_test))

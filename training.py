@@ -1,23 +1,34 @@
 import torch
-import torch.nn as nn
-import torch.optim as optim
-import torch.utils.data as data
+from torch import nn
+from torch.utils.data import DataLoader, TensorDataset
 
-def train_model(model, dataset, learning_rate, batch_size, epochs):
-    optimizer = optim.SGD(model.parameters(), lr=learning_rate)
-    for epoch in range(epochs):
-        data_loader = data.DataLoader(dataset=dataset, batch_size=batch_size, shuffle=True)
-        epoch_loss = 0.0
-        for batch in data_loader:
-            inputs, labels = batch['X'], batch['y']
-            inputs = torch.tensor(inputs, dtype=torch.float32)
-            labels = torch.tensor(labels, dtype=torch.float32)
-            model.zero_grad()
-            outputs = model(inputs)
-            mse_loss = nn.MSELoss()
-            loss = mse_loss(outputs, labels)
+
+def train_model(
+    model: nn.Module,
+    dataset: TensorDataset,
+    learning_rate: float,
+    batch_size: int,
+    epochs: int,
+    seed: int,
+) -> list[float]:
+    """各エポックで、更新直前のバッチ損失をサンプル数で加重平均する。"""
+    loader = DataLoader(
+        dataset,
+        batch_size=batch_size,
+        shuffle=True,
+        generator=torch.Generator().manual_seed(seed),
+    )
+    optimizer = torch.optim.SGD(model.parameters(), lr=learning_rate)
+    criterion = nn.MSELoss()
+    history = []
+    model.train()
+    for _ in range(epochs):
+        total = 0.0
+        for x, y in loader:
+            optimizer.zero_grad()
+            loss = criterion(model(x), y)
             loss.backward()
             optimizer.step()
-            epoch_loss += loss.item()
-        epoch_loss /= len(data_loader.dataset)
-        print(f'Epoch {epoch+1}/{epochs} - Loss: {epoch_loss}')
+            total += loss.item() * len(x)
+        history.append(total / len(dataset))
+    return history

@@ -1,9 +1,11 @@
+import numpy as np
 import torch
-from torch import Tensor, nn
 
 
-@torch.inference_mode()
-def evaluate_model(model: nn.Module, x: Tensor, y: Tensor) -> float:
-    """標準化した目的変数に対するテスト MSE を返す。"""
-    model.eval()
-    return nn.functional.mse_loss(model(x), y).item()
+def evaluate_model(
+    model: torch.nn.Module, X_test: np.ndarray, y_test: np.ndarray
+) -> None:
+    X_test_tensor = torch.from_numpy(X_test).float()
+    yhat = model.forward(X_test_tensor).detach().numpy()
+    mse = np.mean(np.power(yhat - y_test, 2))
+    print("Test MSE:", mse)
